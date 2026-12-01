@@ -10,3 +10,6 @@ COPY --from=composer:2 /usr/bin/composer /usr/bin/composer
 RUN groupadd -g 1000 dev && useradd -u 1000 -g 1000 -m dev
 USER dev
 WORKDIR /var/www/html
+# Copia a configuração para a pasta que o PHP lê automaticamente ao iniciar.
+# Todo arquivo .ini em conf.d é carregado, sem precisar editar o php.ini.
+COPY uploads.ini /usr/local/etc/php/conf.d/uploads.ini

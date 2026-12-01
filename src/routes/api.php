@@ -3,6 +3,7 @@
 use App\Http\Controllers\AuthController;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
+use App\Http\Controllers\TranscriptionController;
 
 Route::get('/user', function (Request $request) {
     return $request->user();
@@ -18,4 +19,8 @@ Route::post('/login', [AuthController::class, 'login']);
 Route::middleware('auth:sanctum')->group(function () {
     Route::post('/logout', [AuthController::class, 'logout']);
     Route::get('/me', fn (Request $request) => $request->user());
+        // apiResource registra de uma vez as rotas padrão de um CRUD de API.
+    // only() limita às duas que já estão implementadas.
+    Route::apiResource('transcriptions', TranscriptionController::class)
+        ->only(['index', 'store']);
 });
