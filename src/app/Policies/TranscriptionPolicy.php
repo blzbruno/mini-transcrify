@@ -34,4 +34,19 @@ class TranscriptionPolicy
 
         return Response::allow();
     }
+
+    // Reprocessar: só o dono, e só o que falhou.
+    public function retry(User $user, Transcription $transcription): Response
+    {
+        if ($user->id !== $transcription->user_id) {
+            return Response::denyAsNotFound();
+        }
+
+        // 409 Conflict: o pedido é válido, mas conflita com o estado atual do recurso.
+        if ($transcription->status !== TranscriptionStatus::Failed) {
+            return Response::denyWithStatus(409, 'Só é possível reprocessar transcrições que falharam.');
+        }
+
+        return Response::allow();
+    }
 }

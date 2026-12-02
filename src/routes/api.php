@@ -27,6 +27,11 @@ Route::middleware('auth:sanctum')->group(function () {
         ->middleware('throttle:uploads')
         ->name('transcriptions.store');
 
+    // Mesmo limite do upload: reprocessar também chama a API paga.
+    Route::post('/transcriptions/{transcription}/retry', [TranscriptionController::class, 'retry'])
+        ->middleware('throttle:uploads')
+        ->name('transcriptions.retry');
+
     // apiResource registra de uma vez as rotas padrão de um CRUD de API.
     // only() limita às que já estão implementadas. O 'update' entra quando
     // a etapa 0 (renomear) for feita.

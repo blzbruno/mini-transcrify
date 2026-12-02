@@ -97,6 +97,30 @@ class TranscriptionController extends Controller
             ->setStatusCode(201);
     }
 
+    public function retry(Request $request, Transcription $transcription, ProcessTranscription $process): TranscriptionResource
+    {
+        Gate::authorize('retry', $transcription);
+
+        // A Policy já garantiu que o usuário logado é o dono, então o saldo é o dele.
+        // $request->user() em vez de $transcription->user: evita uma consulta a mais
+        // (e o erro, se o preventLazyLoading estiver ligado).
+        $minutes = Billing::minutesFor($transcription->duration_seconds);
+        $balance = $request->user()->minutes_balance;
+
+        if ($balance < $minutes) {
+            throw ValidationException::withMessages([
+                'audio' => ["Saldo insuficiente: este áudio usa {$minutes} min e o seu saldo é {$balance} min."],
+            ]);
+        }
+
+        // Limpa o erro anterior e volta para a fila.
+        $transcription->update(['status' => TranscriptionStatus::Pending, 'error' => null]);
+
+        $process->handle($transcription);
+
+        return new TranscriptionResource($transcription);
+    }
+
     // ROUTE MODEL BINDING: o gerador criou "show(string $id)". Trocando para
     // "Transcription $transcription", o Laravel busca o registro pelo id da URL
     // sozinho e responde 404 se não existir. O nome da variável precisa ser igual
