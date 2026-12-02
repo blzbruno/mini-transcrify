@@ -31,7 +31,15 @@ class AudioDuration
         }
 
         // O ffprobe devolve segundos com casas decimais ("95.512000").
-        // Arredonda para cima, como a cobrança.
-        return (int) ceil((float) $output);
+        //
+        // Arredonda para o segundo MAIS PRÓXIMO, e não para cima. O MP3 grava o áudio
+        // em blocos de tamanho fixo e completa o último com silêncio, então um áudio
+        // de 3:00 é lido como 180.072 s. Com ceil() viraria 181 s, e o Billing (que
+        // arredonda os MINUTOS para cima) cobraria 4 min por um áudio de 3.
+        // O arredondamento para cima fica num lugar só: no Billing, em minutos.
+        //
+        // max(1, ...): um áudio de menos de meio segundo arredondaria para 0 s,
+        // e minutesFor(0) é 0, ou seja, transcrição de graça.
+        return max(1, (int) round((float) $output));
     }
 }

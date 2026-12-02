@@ -25,5 +25,19 @@ Contra a API real, com áudios de silêncio gerados pelo ffmpeg:
 
 O saldo do usuário de teste voltou para 60.
 
-## Pendências
-- **Decisão do Bruno sobre o arredondamento:** o MP3 completa o último bloco de áudio com silêncio. Por isso o ffprobe mede alguns milissegundos a mais (180 s viram 180,072 s), e o `ceil()` em segundos transforma isso em 181 s. Um áudio de exatamente 3 min acaba **cobrado como 4 min**. Uma alternativa é usar `round()` em vez de `ceil()` no `AudioDuration`, mantendo o arredondamento para cima só no `Billing`, em minutos. O código atual segue o roteiro.
+## Ajuste posterior: arredondamento da duração
+**Problema:** o MP3 completa o último bloco de áudio com silêncio. Por isso o ffprobe mede alguns milissegundos a mais (180 s viram 180,072 s). Com o `ceil()` do roteiro, isso virava 181 s, e um áudio de 3 min era **cobrado como 4 min**.
+
+**Correção, com o ok do Bruno:**
+- O `AudioDuration` passou a usar `max(1, (int) round(...))`: arredonda para o segundo mais próximo, com mínimo de 1 s. Sem o mínimo, um áudio de menos de meio segundo daria 0 s e seria transcrito de graça.
+- O arredondamento para cima continua só no `Billing`, em minutos.
+
+**Novo teste:** `src/tests/Feature/AudioDurationTest.php`, com `Process::fake()`.
+- Dataset com as leituras reais do ffprobe: 180,072 s dá 180 s e 3 min; 30,096 s dá 30 s e 1 min. Também cobre 95,5 s, que dá 96 s, 61,4 s, que dá 61 s e 2 min, e 0,3 s, que dá 1 s e 1 min.
+- Um caso de ffprobe com falha.
+
+**Como foi testado:**
+- `composer check` com 39 testes passando.
+- Com o `ceil()` de volta, o teste falhou ("181 is identical to 180", "31 is identical to 30", "62 is identical to 61").
+- Ao vivo, o upload do áudio de 3:00 com saldo 3 resultou em `done`, com `duration_seconds: 180`. O saldo foi para 0, ou seja, foram cobrados 3 min. Depois, o saldo voltou para 60.
+- O README, na seção de decisões de arquitetura, explica o arredondamento.
