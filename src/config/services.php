@@ -35,4 +35,17 @@ return [
         ],
     ],
 
+    // env() só aparece dentro de config/. No resto do código, use config().
+    // Motivo: em produção roda-se "php artisan config:cache", que junta toda a
+    // configuração num arquivo; depois disso, env() fora de config/ devolve null.
+    'openai' => [
+        'key' => env('OPENAI_API_KEY'),
+        'transcription_model' => env('OPENAI_TRANSCRIPTION_MODEL', 'gpt-transcribe'),
+    ],
+
+    'transcriber' => [
+        // "fake" é o padrão de propósito: esquecer a variável não gera custo.
+        'driver' => env('TRANSCRIBER_DRIVER', 'fake'),
+    ],
+
 ];

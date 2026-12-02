@@ -4,10 +4,12 @@ namespace App\Actions;
 
 use App\Contracts\Transcriber;
 use App\Enums\TranscriptionStatus;
+use App\Exceptions\InsufficientBalanceException;
 use App\Models\Transcription;
 use App\Models\User;
 use App\Support\Billing;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
 use RuntimeException;
 use Throwable;
@@ -33,7 +35,7 @@ final class ProcessTranscription
                 $user = User::whereKey($transcription->user_id)->lockForUpdate()->firstOrFail();
 
                 if ($user->minutes_balance < $minutes) {
-                    throw new RuntimeException(
+                    throw new InsufficientBalanceException(
                         "Saldo insuficiente: a transcrição usa {$minutes} min e o saldo é {$user->minutes_balance} min."
                     );
                 }
@@ -45,16 +47,31 @@ final class ProcessTranscription
                     'text' => $result->text,
                 ]);
             });
+        } catch (InsufficientBalanceException $e) {
+            // Erro de negócio: a mensagem foi escrita para o cliente.
+            $this->markAsFailed($transcription, $e->getMessage());
         } catch (Throwable $e) {
-            // A transação desfaz o banco, não este objeto em memória: relê do banco.
-            $transcription->refresh();
-
-            $transcription->update([
-                'status' => TranscriptionStatus::Failed,
-                'error' => $e->getMessage(),
+            // Erro técnico: o detalhe (resposta da OpenAI, caminho de arquivo, SQL)
+            // vai para o log. O cliente recebe uma mensagem genérica.
+            Log::error('Falha ao processar transcrição', [
+                'transcription_id' => $transcription->id,
+                'exception' => $e,
             ]);
+
+            $this->markAsFailed($transcription, 'Não foi possível transcrever o áudio. Tente novamente mais tarde.');
         }
 
         return $transcription;
+    }
+
+    private function markAsFailed(Transcription $transcription, string $message): void
+    {
+        // A transação desfaz o banco, não este objeto em memória: relê do banco.
+        $transcription->refresh();
+
+        $transcription->update([
+            'status' => TranscriptionStatus::Failed,
+            'error' => $message,
+        ]);
     }
 }
