@@ -1,0 +1,35 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        # O Laravel está em src/, não na raiz do repositório.
+        working-directory: src
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'          # a mesma versão do docker/php/Dockerfile
+          extensions: mbstring, pdo_sqlite
+          coverage: none              # cobertura fica para a máquina local
+
+      - name: Install dependencies
+        run: composer install --no-interaction --prefer-dist --no-progress
+
+      - name: Prepare environment
+        # O .env não está no repositório; o CI cria um a partir do exemplo.
+        run: cp .env.example .env && php artisan key:generate
+
+      # A mesma sequência do "composer check" local: formatação, análise, testes.
+      # Não precisa de MySQL nem de ffmpeg: os testes usam SQLite em memória e fakes.
+      - name: Check
+        run: composer check
