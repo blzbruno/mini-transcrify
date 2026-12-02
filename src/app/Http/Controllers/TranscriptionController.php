@@ -13,17 +13,30 @@ use App\Models\Transcription;
 use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Validation\Rule;
 class TranscriptionController extends Controller
 {
   
     public function index(Request $request): AnonymousResourceCollection
     {
+        // Só aceita valores que existem no enum. "?status=xyz" responde 422,
+        // em vez de virar uma consulta que devolve lista vazia sem explicar o motivo.
+        $filters = $request->validate([
+            'status' => ['nullable', Rule::enum(TranscriptionStatus::class)],
+        ]);
+
         // Parte SEMPRE das transcrições do usuário logado. É isso que
         // impede um cliente de listar o que é de outro.
         $transcriptions = $request->user()
             ->transcriptions()
+            // when(): aplica o where só se o filtro veio preenchido.
+            // Evita montar a consulta com if/else.
+            ->when($filters['status'] ?? null, fn ($query, $status) => $query->where('status', $status))
             ->latest()          // mais recentes primeiro (ordena por created_at)
-            ->paginate(20);     // nunca devolva uma lista sem limite
+            ->paginate(20)      // nunca devolva uma lista sem limite
+            // Mantém o "?status=failed" nos links de próxima página.
+            // Sem isso, a página 2 voltaria a mostrar todos os status.
+            ->withQueryString();
 
         return TranscriptionResource::collection($transcriptions);
     }

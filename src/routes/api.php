@@ -19,8 +19,17 @@ Route::post('/login', [AuthController::class, 'login']);
 Route::middleware('auth:sanctum')->group(function () {
     Route::post('/logout', [AuthController::class, 'logout']);
     Route::get('/me', fn (Request $request) => $request->user());
-        // apiResource registra de uma vez as rotas padrão de um CRUD de API.
-    // only() limita às duas que já estão implementadas.
+
+    // O upload separado, para receber o limite. Só ele chama a API paga
+    // (a partir da etapa 3); listar e ver não custam nada, então não precisam.
+    // O name() mantém o mesmo nome que o apiResource daria ("transcriptions.store").
+    Route::post('/transcriptions', [TranscriptionController::class, 'store'])
+        ->middleware('throttle:uploads')
+        ->name('transcriptions.store');
+
+    // apiResource registra de uma vez as rotas padrão de um CRUD de API.
+    // only() limita às que já estão implementadas. O 'update' entra quando
+    // a etapa 0 (renomear) for feita.
     Route::apiResource('transcriptions', TranscriptionController::class)
-        ->only(['index', 'store', 'show', 'destroy']);
+        ->only(['index', 'show', 'destroy']);
 });
