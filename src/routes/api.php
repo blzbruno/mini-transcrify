@@ -22,5 +22,5 @@ Route::middleware('auth:sanctum')->group(function () {
         // apiResource registra de uma vez as rotas padrão de um CRUD de API.
     // only() limita às duas que já estão implementadas.
     Route::apiResource('transcriptions', TranscriptionController::class)
-        ->only(['index', 'store']);
+        ->only(['index', 'store', 'show', 'destroy']);
 });

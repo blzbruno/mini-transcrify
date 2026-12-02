@@ -9,6 +9,10 @@ use App\Http\Resources\TranscriptionResource;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
+use App\Models\Transcription;
+use Illuminate\Http\Response;
+use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Storage;
 class TranscriptionController extends Controller
 {
   
@@ -50,19 +54,30 @@ class TranscriptionController extends Controller
             ->setStatusCode(201);
     }
 
-    /**
-     * Display the specified resource.
-     */
-    public function show(string $id)
+    // ROUTE MODEL BINDING: o gerador criou "show(string $id)". Trocando para
+    // "Transcription $transcription", o Laravel busca o registro pelo id da URL
+    // sozinho e responde 404 se não existir. O nome da variável precisa ser igual
+    // ao parâmetro da rota ({transcription}), senão a busca não acontece.
+    public function show(Transcription $transcription): TranscriptionResource
     {
-        //
+        // Roda TranscriptionPolicy::view(). Se negar, interrompe aqui com 404.
+        Gate::authorize('view', $transcription);
+
+        return new TranscriptionResource($transcription);
     }
 
-    /**
-     * Remove the specified resource from storage.
-     */
-    public function destroy(string $id)
+    public function destroy(Transcription $transcription): Response
     {
-        //
+        // Roda TranscriptionPolicy::delete(): 404 se não for o dono, 403 se estiver processando.
+        Gate::authorize('delete', $transcription);
+
+        // Primeiro o registro, depois o arquivo. Se apagar o arquivo falhar,
+        // sobra um arquivo órfão no disco (incômodo, mas inofensivo). Na ordem
+        // inversa, uma falha deixaria um registro apontando para um áudio que não existe.
+        $transcription->delete();
+        Storage::delete($transcription->path);
+
+        // 204 No Content: deu certo e não há nada para devolver.
+        return response()->noContent();
     }
 }
