@@ -1,0 +1,5 @@
+# Sem isto, o COPY . . levaria o node_modules do Mac (com binários do macOS)
+# para dentro da imagem Linux, além do build antigo e do .env local.
+node_modules
+dist
+.env

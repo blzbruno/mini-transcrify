@@ -33,3 +33,29 @@ jobs:
       # Não precisa de MySQL nem de ffmpeg: os testes usam SQLite em memória e fakes.
       - name: Check
         run: composer check
+
+  frontend:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          # A mesma versão da máquina local, lida do .nvmrc.
+          node-version-file: frontend/.nvmrc
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      # npm ci: instala exatamente o que está no package-lock.json.
+      # Mais rápido e reprodutível que npm install, que pode atualizar versões.
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run test
+      # O build só prova que compila; o endereço da API aqui não é usado por ninguém.
+      - run: npm run build
+        env:
+          VITE_API_URL: https://api.exemplo.invalid
