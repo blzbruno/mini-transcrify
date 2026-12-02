@@ -10,6 +10,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 use App\Models\Transcription;
+use App\Models\User;
 use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Storage;
@@ -66,17 +67,10 @@ class TranscriptionController extends Controller
             throw ValidationException::withMessages(['audio' => [$e->getMessage()]]);
         }
 
-        $minutes = Billing::minutesFor($seconds);
-        $balance = $request->user()->minutes_balance;
-
         // Primeira checagem: barra cedo, sem gastar nada.
         // NÃO é a garantia: dois uploads simultâneos passam juntos por aqui.
         // A garantia é o débito com lock dentro da ProcessTranscription.
-        if ($balance < $minutes) {
-            throw ValidationException::withMessages([
-                'audio' => ["Saldo insuficiente: este áudio usa {$minutes} min e o seu saldo é {$balance} min."],
-            ]);
-        }
+        $this->ensureBalanceCovers($request->user(), $seconds);
 
         $path = $file->store('audios');
 
@@ -104,14 +98,7 @@ class TranscriptionController extends Controller
         // A Policy já garantiu que o usuário logado é o dono, então o saldo é o dele.
         // $request->user() em vez de $transcription->user: evita uma consulta a mais
         // (e o erro, se o preventLazyLoading estiver ligado).
-        $minutes = Billing::minutesFor($transcription->duration_seconds);
-        $balance = $request->user()->minutes_balance;
-
-        if ($balance < $minutes) {
-            throw ValidationException::withMessages([
-                'audio' => ["Saldo insuficiente: este áudio usa {$minutes} min e o seu saldo é {$balance} min."],
-            ]);
-        }
+        $this->ensureBalanceCovers($request->user(), $transcription->duration_seconds);
 
         // Limpa o erro anterior e volta para a fila.
         $transcription->update(['status' => TranscriptionStatus::Pending, 'error' => null]);
@@ -119,6 +106,20 @@ class TranscriptionController extends Controller
         $process->handle($transcription);
 
         return new TranscriptionResource($transcription);
+    }
+
+    // A checagem que existia igual no store e no retry, extraída na fase de
+    // refatoração do TDD. Lança 422 no campo "audio", o mesmo formato de erro
+    // da validação, para o front mostrar embaixo do campo nos dois casos.
+    private function ensureBalanceCovers(User $user, int $seconds): void
+    {
+        $minutes = Billing::minutesFor($seconds);
+
+        if ($user->minutes_balance < $minutes) {
+            throw ValidationException::withMessages([
+                'audio' => ["Saldo insuficiente: este áudio usa {$minutes} min e o seu saldo é {$user->minutes_balance} min."],
+            ]);
+        }
     }
 
     // ROUTE MODEL BINDING: o gerador criou "show(string $id)". Trocando para
