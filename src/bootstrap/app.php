@@ -4,6 +4,7 @@ use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
 use Illuminate\Http\Request;
+use Symfony\Component\HttpKernel\Exception\HttpException;
 
 return Application::configure(basePath: dirname(__DIR__))
     ->withRouting(
@@ -19,4 +20,13 @@ return Application::configure(basePath: dirname(__DIR__))
         $exceptions->shouldRenderJsonWhen(
             fn (Request $request) => $request->is('api/*') || $request->expectsJson(),
         );
+
+        $exceptions->render(function (HttpException $e, Request $request) {
+            // Todo 404 da API sai igual, venha de um id inexistente (route model binding)
+            // ou da Policy (denyAsNotFound). Assim, um id alheio é indistinguível
+            // de um id que não existe.
+            if ($request->is('api/*') && $e->getStatusCode() === 404) {
+                return response()->json(['message' => 'Not Found.'], 404);
+            }
+        });
     })->create();
