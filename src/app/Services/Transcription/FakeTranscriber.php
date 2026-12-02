@@ -13,7 +13,6 @@ final class FakeTranscriber implements Transcriber
     {
         return new TranscriptionResult(
             text: 'Texto de exemplo gerado pelo transcritor falso.',
-            durationSeconds: 90,
         );
     }
 }

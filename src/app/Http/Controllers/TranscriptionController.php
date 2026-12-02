@@ -14,6 +14,10 @@ use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
+use App\Services\Audio\AudioDuration;
+use App\Support\Billing;
+use Illuminate\Validation\ValidationException;
+use RuntimeException;
 class TranscriptionController extends Controller
 {
   
@@ -47,15 +51,41 @@ class TranscriptionController extends Controller
     //
     // O segundo parâmetro também é resolvido pelo container: o Laravel cria
     // o ProcessTranscription já com o Transcriber dentro.
-    public function store(StoreTranscriptionRequest $request, ProcessTranscription $process): JsonResponse
-    {
+    public function store(
+        StoreTranscriptionRequest $request,
+        AudioDuration $audioDuration,      // injetado pelo container, como o ProcessTranscription
+        ProcessTranscription $process,
+    ): JsonResponse {
         $file = $request->file('audio');
+
+        // Mede o arquivo temporário do upload, ANTES de salvar e de gastar com API.
+        try {
+            $seconds = $audioDuration->seconds($file->getRealPath());
+        } catch (RuntimeException $e) {
+            // Mesmo formato de erro da validação: o front mostra embaixo do campo.
+            throw ValidationException::withMessages(['audio' => [$e->getMessage()]]);
+        }
+
+        $minutes = Billing::minutesFor($seconds);
+        $balance = $request->user()->minutes_balance;
+
+        // Primeira checagem: barra cedo, sem gastar nada.
+        // NÃO é a garantia: dois uploads simultâneos passam juntos por aqui.
+        // A garantia é o débito com lock dentro da ProcessTranscription.
+        if ($balance < $minutes) {
+            throw ValidationException::withMessages([
+                'audio' => ["Saldo insuficiente: este áudio usa {$minutes} min e o seu saldo é {$balance} min."],
+            ]);
+        }
+
         $path = $file->store('audios');
 
         $transcription = $request->user()->transcriptions()->create([
             'original_filename' => $file->getClientOriginalName(),
             'path' => $path,
             'status' => TranscriptionStatus::Pending,
+            // Duração medida por nós: é a base da cobrança.
+            'duration_seconds' => $seconds,
         ]);
 
         // Por enquanto roda dentro da requisição (síncrono).

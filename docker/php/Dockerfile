@@ -7,6 +7,14 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 
 COPY --from=composer:2 /usr/bin/composer /usr/bin/composer
 
+# ffmpeg traz o ffprobe, que lê a duração de arquivos de áudio.
+# Fica antes do "USER dev" porque instalar pacote exige root.
+# O rm no final apaga a lista de pacotes baixada, para a imagem não carregar
+# dezenas de MB que não serão usados.
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends ffmpeg \
+    && rm -rf /var/lib/apt/lists/*
+
 RUN groupadd -g 1000 dev && useradd -u 1000 -g 1000 -m dev
 USER dev
 WORKDIR /var/www/html
