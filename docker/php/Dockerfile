@@ -15,6 +15,10 @@ RUN apt-get update \
     && apt-get install -y --no-install-recommends ffmpeg \
     && rm -rf /var/lib/apt/lists/*
 
+# PCOV: mede quais linhas os testes executam. Só faz sentido em
+# desenvolvimento e CI; numa imagem de produção, deixaria de fora.
+RUN pecl install pcov && docker-php-ext-enable pcov
+
 RUN groupadd -g 1000 dev && useradd -u 1000 -g 1000 -m dev
 USER dev
 WORKDIR /var/www/html
