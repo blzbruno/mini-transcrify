@@ -28,7 +28,14 @@ Defina `TRANSCRIBER_DRIVER` e `OPENAI_API_KEY` no ambiente e rode `php artisan c
   - O `storage/logs/laravel.log` registrou "Falha ao processar transcrição", com o `transcription_id` e o `RequestException` 401.
 - **Volta ao padrão:** o `.env` voltou para `TRANSCRIBER_DRIVER=fake` com a chave vazia. O `src/.env` está no `.gitignore`.
 
+## Verificação com a chave real (feita depois)
+O Bruno configurou a chave dele no `.env` com `TRANSCRIBER_DRIVER=openai`. O primeiro upload foi uma faixa de música de 272 s, e voltou `done` com o texto **vazio**: a OpenAI respondeu 200, e não houve erro nem log. Para descobrir se era falha da integração ou falta de fala no áudio, foram feitos dois testes com um áudio de 3,8 s de fala, gerado com o `say` do macOS:
+- **Chamada direta à API:** `HTTP 200`, com `{"text":"Olá, esse é um teste de transcrição do Mini Transcrify.","languages":[{"code":"pt"}],"usage":{"type":"duration","seconds":4}}`. Isso confirma que o modelo `gpt-transcribe` é aceito e que o texto vem no campo `text`.
+- **Pela API do projeto, com o usuário Leo:** `201`, `status: done`, `duration_seconds: 4`, o texto correto, e 1 minuto debitado (de 58 para 57), em cerca de 1,1 s.
+
+Conclusão: a integração funciona. O texto vazio veio de uma faixa sem fala.
+
+**Decisão do Bruno sobre áudio sem fala:** fica como está. O texto vazio é um resultado válido: a transcrição vira `done` e os minutos são cobrados, porque a chamada à OpenAI também é cobrada.
+
 ## Pendências
-- **Transcrição real não testada:** não há chave da OpenAI neste ambiente. O Bruno precisa rodar a verificação 3 do roteiro com a chave dele e uma nota de voz curta.
-- **Nome do modelo não conferido:** o `gpt-transcribe` veio do roteiro e não foi validado contra a API, porque o teste com chave inválida para no 401, antes de olhar o modelo. Se a OpenAI responder erro de modelo, ajuste `OPENAI_TRANSCRIPTION_MODEL`.
 - **Timeout do Nginx:** a transcrição ainda roda dentro da requisição. Áudios que levem mais de 60 s para transcrever terminam em `504`, até a fase de filas.

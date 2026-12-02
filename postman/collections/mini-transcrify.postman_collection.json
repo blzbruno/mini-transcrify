@@ -1,0 +1,800 @@
+{
+  "info": {
+    "name": "Mini Transcrify API",
+    "description": "Collection para testar a API do Mini Transcrify. Rode a collection inteira, na ordem: ela registra um usuário novo, guarda o token sozinha e passa por autenticação, upload, listagem, filtros, retry, exclusão e erros.\n\nRequisitos: a API rodando em Docker (http://localhost:8080) com TRANSCRIBER_DRIVER=fake, e o ambiente \"Mini Transcrify - Local\" selecionado.\n\nPelo terminal, a partir da raiz do repositório:\n\npostman collection run postman/collections/mini-transcrify.postman_collection.json -e postman/environments/local.postman_environment.json --working-dir postman",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "auth": {
+    "type": "bearer",
+    "bearer": [
+      {
+        "key": "token",
+        "value": "{{token}}",
+        "type": "string"
+      }
+    ]
+  },
+  "variable": [
+    {
+      "key": "token",
+      "value": ""
+    },
+    {
+      "key": "email",
+      "value": ""
+    },
+    {
+      "key": "password",
+      "value": ""
+    },
+    {
+      "key": "transcriptionId",
+      "value": ""
+    },
+    {
+      "key": "balanceBefore",
+      "value": ""
+    }
+  ],
+  "item": [
+    {
+      "name": "1. Autenticação",
+      "item": [
+        {
+          "name": "Registrar usuário de teste",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/register",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "register"
+              ]
+            },
+            "description": "Cria um usuário novo a cada execução (e-mail com timestamp), para a collection não depender de dados do seu banco. Salva e-mail, senha e token nas variáveis da collection; as próximas requisições usam esse token.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Usuário Postman\",\n  \"email\": \"{{email}}\",\n  \"password\": \"{{password}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// E-mail único por execução: rodar a collection de novo não esbarra no \"e-mail já cadastrado\".",
+                  "pm.collectionVariables.set('email', `postman+${Date.now()}@mini-transcrify.test`);",
+                  "// Senha descartável de um usuário de teste criado agora; não é credencial de ninguém.",
+                  "pm.collectionVariables.set('password', 'senha-postman-123');"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('201 Created', () => pm.response.to.have.status(201));",
+                  "const json = pm.response.json();",
+                  "pm.test('devolve user e token', () => {",
+                  "    pm.expect(json.user.email).to.eql(pm.collectionVariables.get('email'));",
+                  "    pm.expect(json.token).to.be.a('string').and.not.empty;",
+                  "});",
+                  "pm.test('a senha não aparece na resposta', () => pm.expect(json.user).to.not.have.property('password'));",
+                  "pm.collectionVariables.set('token', json.token);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Login",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/login",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "login"
+              ]
+            },
+            "description": "Entra com o usuário criado no passo anterior e troca o token salvo pelo novo. Para entrar com outro usuário, defina as variáveis email e password no ambiente e rode só esta requisição.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{email}}\",\n  \"password\": \"{{password}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK', () => pm.response.to.have.status(200));",
+                  "const json = pm.response.json();",
+                  "pm.test('devolve token', () => pm.expect(json.token).to.be.a('string').and.not.empty);",
+                  "pm.collectionVariables.set('token', json.token);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Login com senha errada",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/login",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "login"
+              ]
+            },
+            "description": "A resposta é a mesma para e-mail inexistente e para senha errada, para não revelar quais e-mails estão cadastrados.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{email}}\",\n  \"password\": \"senha-errada\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('422 Unprocessable', () => pm.response.to.have.status(422));",
+                  "pm.test('erro no campo email, sem dizer qual parte está errada', () => {",
+                  "    pm.expect(pm.response.json().errors.email[0]).to.eql('Credenciais inválidas.');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Meu usuário (saldo)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/me",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "me"
+              ]
+            },
+            "description": "Mostra o usuário logado, incluindo o saldo de minutos. Guarda o saldo para conferir o débito depois do upload."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK', () => pm.response.to.have.status(200));",
+                  "const json = pm.response.json();",
+                  "pm.test('tem minutes_balance', () => pm.expect(json.minutes_balance).to.be.a('number'));",
+                  "pm.collectionVariables.set('balanceBefore', json.minutes_balance);"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "2. Transcrições",
+      "item": [
+        {
+          "name": "Enviar áudio",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/transcriptions",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "transcriptions"
+              ]
+            },
+            "description": "Upload multipart no campo audio. O áudio de exemplo (postman/fixtures/audio-5s.mp3) tem 5 segundos de silêncio. No app do Postman, se o arquivo aparecer em vermelho, selecione-o de novo no campo audio ou configure a pasta postman/ como working directory (Settings > General).",
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "audio",
+                  "type": "file",
+                  "src": "fixtures/audio-5s.mp3"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('201 Created', () => pm.response.to.have.status(201));",
+                  "const t = pm.response.json().data;",
+                  "pm.test('transcrição concluída', () => pm.expect(t.status).to.eql('done'));",
+                  "pm.test('duração medida pelo ffprobe (5 s)', () => pm.expect(t.duration_seconds).to.eql(5));",
+                  "pm.test('o caminho interno do arquivo não vaza', () => pm.expect(t).to.not.have.property('path'));",
+                  "pm.test('o dono pode apagar', () => pm.expect(t.can_delete).to.eql(true));",
+                  "pm.collectionVariables.set('transcriptionId', t.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Saldo depois do upload",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/me",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "me"
+              ]
+            },
+            "description": "Confere a cobrança: 5 segundos custam 1 minuto (cada minuto começado é cobrado inteiro)."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK', () => pm.response.to.have.status(200));",
+                  "const before = Number(pm.collectionVariables.get('balanceBefore'));",
+                  "pm.test('debitou 1 minuto', () => pm.expect(pm.response.json().minutes_balance).to.eql(before - 1));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Listar transcrições",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/transcriptions",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "transcriptions"
+              ]
+            },
+            "description": "Lista paginada (20 por página), só do usuário logado, mais recentes primeiro."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK', () => pm.response.to.have.status(200));",
+                  "const json = pm.response.json();",
+                  "pm.test('lista em data, com paginação em meta e links', () => {",
+                  "    pm.expect(json.data).to.be.an('array').that.is.not.empty;",
+                  "    pm.expect(json.meta.per_page).to.eql(20);",
+                  "    pm.expect(json).to.have.property('links');",
+                  "});",
+                  "pm.test('a transcrição enviada está na lista', () => {",
+                  "    const id = Number(pm.collectionVariables.get('transcriptionId'));",
+                  "    pm.expect(json.data.map(t => t.id)).to.include(id);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Listar só as concluídas",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/transcriptions?status=done",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "transcriptions"
+              ],
+              "query": [
+                {
+                  "key": "status",
+                  "value": "done"
+                }
+              ]
+            },
+            "description": "Filtro por status: pending, processing, done ou failed. Os links de paginação mantêm o filtro."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK', () => pm.response.to.have.status(200));",
+                  "const json = pm.response.json();",
+                  "pm.test('todos os itens estão done', () => json.data.forEach(t => pm.expect(t.status).to.eql('done')));",
+                  "pm.test('o link da primeira página mantém o filtro', () => pm.expect(json.links.first).to.include('status=done'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Listar com filtro inválido",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/transcriptions?status=xyz",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "transcriptions"
+              ],
+              "query": [
+                {
+                  "key": "status",
+                  "value": "xyz"
+                }
+              ]
+            },
+            "description": "Um status que não existe responde 422, em vez de uma lista vazia sem explicação."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('422 Unprocessable', () => pm.response.to.have.status(422));",
+                  "pm.test('erro no campo status', () => pm.expect(pm.response.json().errors).to.have.property('status'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Ver transcrição",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/transcriptions/{{transcriptionId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "transcriptions",
+                "{{transcriptionId}}"
+              ]
+            },
+            "description": "Uma transcrição do usuário logado."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK', () => pm.response.to.have.status(200));",
+                  "pm.test('é a transcrição enviada', () => {",
+                  "    pm.expect(pm.response.json().data.id).to.eql(Number(pm.collectionVariables.get('transcriptionId')));",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Reprocessar transcrição concluída",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/transcriptions/{{transcriptionId}}/retry",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "transcriptions",
+                "{{transcriptionId}}",
+                "retry"
+              ]
+            },
+            "description": "O retry só aceita transcrições com status failed. Numa concluída, responde 409. (O caminho de sucesso precisa de uma transcrição que falhou, o que não dá para provocar pela API com o transcritor falso.)"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('409 Conflict', () => pm.response.to.have.status(409));",
+                  "pm.test('explica o motivo', () => {",
+                  "    pm.expect(pm.response.json().message).to.eql('Só é possível reprocessar transcrições que falharam.');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Apagar transcrição",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/transcriptions/{{transcriptionId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "transcriptions",
+                "{{transcriptionId}}"
+              ]
+            },
+            "description": "Apaga o registro e o arquivo de áudio. Durante processing, responde 403."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('204 No Content', () => pm.response.to.have.status(204));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Ver transcrição apagada",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/transcriptions/{{transcriptionId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "transcriptions",
+                "{{transcriptionId}}"
+              ]
+            },
+            "description": "Depois de apagada, responde 404, com o mesmo corpo de um id que nunca existiu."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('404 Not Found', () => pm.response.to.have.status(404));",
+                  "pm.test('corpo padrão de 404', () => pm.expect(pm.response.json()).to.eql({ message: 'Not Found.' }));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "3. Erros",
+      "item": [
+        {
+          "name": "Upload de arquivo que não é áudio",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/transcriptions",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "transcriptions"
+              ]
+            },
+            "description": "A validação confere o conteúdo do arquivo, não só a extensão.",
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "audio",
+                  "type": "file",
+                  "src": "fixtures/nao-e-audio.txt"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('422 Unprocessable', () => pm.response.to.have.status(422));",
+                  "pm.test('erro no campo audio', () => pm.expect(pm.response.json().errors).to.have.property('audio'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Id inexistente",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/transcriptions/999999",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "transcriptions",
+                "999999"
+              ]
+            },
+            "description": "Um id que não existe e um id de outro usuário respondem exatamente igual."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('404 Not Found', () => pm.response.to.have.status(404));",
+                  "pm.test('corpo padrão de 404', () => pm.expect(pm.response.json()).to.eql({ message: 'Not Found.' }));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Sem token e sem Accept",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/me",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "me"
+              ]
+            },
+            "description": "Simula um fetch que esqueceu o token e o cabeçalho Accept: a API responde 401 em JSON, e não um redirecionamento ou HTML.",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('401 Unauthorized', () => pm.response.to.have.status(401));",
+                  "pm.test('responde JSON', () => pm.expect(pm.response.json()).to.eql({ message: 'Unauthenticated.' }));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "4. Encerrar sessão",
+      "item": [
+        {
+          "name": "Logout",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/logout",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "logout"
+              ]
+            },
+            "description": "Revoga só o token usado nesta requisição."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('204 No Content', () => pm.response.to.have.status(204));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Token revogado não vale mais",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/me",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "me"
+              ]
+            },
+            "description": "Depois do logout, o mesmo token recebe 401."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('401 Unauthorized', () => pm.response.to.have.status(401));",
+                  "pm.collectionVariables.set('token', '');"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
