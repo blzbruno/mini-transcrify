@@ -14,9 +14,17 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware): void {
-        //
+        // Visitante sem token numa rota da API: não redireciona para lugar nenhum.
+        // Por padrão, o middleware de autenticação calcula route('login') ANTES de o
+        // erro virar resposta; esta API não tem essa rota, então um fetch sem o
+        // cabeçalho Accept recebia 500 (Route [login] not defined) em vez de 401.
+        // Com null, o erro segue para o shouldRenderJsonWhen abaixo e sai como JSON.
+        $middleware->redirectGuestsTo(
+            fn (Request $request) => $request->is('api/*') ? null : route('login'),
+        );
     })
     ->withExceptions(function (Exceptions $exceptions): void {
+        // Toda rota da API responde erro em JSON, com ou sem o cabeçalho Accept.
         $exceptions->shouldRenderJsonWhen(
             fn (Request $request) => $request->is('api/*') || $request->expectsJson(),
         );

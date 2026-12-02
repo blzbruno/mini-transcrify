@@ -29,6 +29,10 @@ class TranscriptionResource extends JsonResource
             'text' => $this->text,
             'error' => $this->error,
             'created_at' => $this->created_at,
+            // can() CONSULTA a Policy e devolve true ou false, sem interromper nada.
+            // O front usa para mostrar ou esconder o botão de excluir; quem decide
+            // de verdade continua sendo o Gate::authorize no destroy.
+            'can_delete' => $request->user()?->can('delete', $this->resource) ?? false,
         ];
     }
 }

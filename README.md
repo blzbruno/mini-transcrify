@@ -78,6 +78,7 @@ curl -sS -X POST http://localhost:8080/api/transcriptions \
 | `TRANSCRIBER_DRIVER` | `fake` | `fake` returns a fixed text and costs nothing. `openai` calls the OpenAI API. |
 | `OPENAI_API_KEY` | empty | Required when the driver is `openai`. |
 | `OPENAI_TRANSCRIPTION_MODEL` | `gpt-transcribe` | Model sent to the OpenAI API. |
+| `FRONTEND_URL` | `http://localhost:5173` | The only origin allowed by CORS. |
 
 After changing `.env`, run `docker compose exec app php artisan config:clear`.
 
@@ -129,7 +130,8 @@ A transcription looks like this:
     "duration_seconds": 96,
     "text": "…",
     "error": null,
-    "created_at": "2026-12-02T19:36:46.000000Z"
+    "created_at": "2026-12-02T19:36:46.000000Z",
+    "can_delete": true
   }
 }
 ```
@@ -150,13 +152,37 @@ The internal storage path is never exposed.
 
 ## Error responses
 
-Errors are always JSON under `/api`, with a `message` field. Validation errors add an `errors` object keyed by field:
+Every error under `/api` is JSON, whether or not the request sends `Accept: application/json`. The body always has a `message` field.
+
+| Status | When it happens | Body |
+| --- | --- | --- |
+| `401` | Missing, invalid or revoked token. | `{"message":"Unauthenticated."}` |
+| `403` | You own the transcription, but the action is not allowed in its current state (deleting while `processing`). | `{"message":"A transcrição está sendo processada e não pode ser apagada agora."}` |
+| `404` | The ID does not exist **or** belongs to another user. Both cases return the same body on purpose. | `{"message":"Not Found."}` |
+| `409` | Retrying a transcription that is not `failed`. | `{"message":"Só é possível reprocessar transcrições que falharam."}` |
+| `422` | Validation failed. Examples: wrong file type, file over 25 MB, unreadable audio, balance too low for the audio, invalid `status` filter, duplicated email, wrong credentials. | `message` plus an `errors` object keyed by field (see below). |
+| `429` | More than 10 uploads or retries per minute for the same user. Sent with `Retry-After` (seconds to wait) and `X-RateLimit-Remaining: 0`. Both headers are exposed to browsers through CORS. | `{"message":"Too Many Attempts."}` |
+| `500` | Unexpected server error. With `APP_DEBUG=false`, no details are exposed. | `{"message":"Server Error"}` |
+
+Validation error example (`422`):
 
 ```json
 {
-  "message": "The audio field must be a file of type: mp3, wav, m4a, ogg.",
+  "message": "Saldo insuficiente: este áudio usa 4 min e o seu saldo é 1 min.",
   "errors": {
-    "audio": ["The audio field must be a file of type: mp3, wav, m4a, ogg."]
+    "audio": ["Saldo insuficiente: este áudio usa 4 min e o seu saldo é 1 min."]
   }
 }
 ```
+
+A transcription that fails *after* it was accepted is not an HTTP error. The upload still returns `201`, and the transcription comes back with `"status": "failed"` and a message in `error`:
+
+- **Business failure** (the balance ran out between upload and debit): the `error` field explains it.
+- **Technical failure** (provider error, invalid key): the client gets a generic message, and the details go to the application log.
+
+Production reminder: set `APP_DEBUG=false`. With `true`, a `500` returns the full stack trace, including file paths and code.
+
+## Frontend integration
+
+- **CORS:** only the origin in `FRONTEND_URL` is allowed (default `http://localhost:5173`), and only for `api/*`. Authentication uses the `Authorization` header, not cookies, so `supports_credentials` is `false`.
+- **`can_delete`:** each transcription includes `can_delete`, computed from the same policy that `DELETE` enforces. The UI can show or hide the delete button without duplicating the rule.
