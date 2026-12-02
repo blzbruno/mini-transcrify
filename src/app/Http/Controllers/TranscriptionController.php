@@ -6,22 +6,22 @@ use App\Actions\ProcessTranscription;
 use App\Enums\TranscriptionStatus;
 use App\Http\Requests\StoreTranscriptionRequest;
 use App\Http\Resources\TranscriptionResource;
+use App\Models\Transcription;
+use App\Models\User;
+use App\Services\Audio\AudioDuration;
+use App\Support\Billing;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
-use App\Models\Transcription;
-use App\Models\User;
 use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
-use App\Services\Audio\AudioDuration;
-use App\Support\Billing;
 use Illuminate\Validation\ValidationException;
 use RuntimeException;
+
 class TranscriptionController extends Controller
 {
-  
     public function index(Request $request): AnonymousResourceCollection
     {
         // Só aceita valores que existem no enum. "?status=xyz" responde 422,

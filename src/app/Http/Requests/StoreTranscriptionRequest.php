@@ -15,6 +15,10 @@ class StoreTranscriptionRequest extends FormRequest
 
     // Tirar a validação do controller deixa a regra em um lugar só,
     // reutilizável e testável sozinha.
+    //
+    // O @return diz o que há DENTRO do array (exigência do nível 6 do PHPStan):
+    // chave = nome do campo, valor = lista de regras.
+    /** @return array<string, array<int, string>> */
     public function rules(): array
     {
         return [

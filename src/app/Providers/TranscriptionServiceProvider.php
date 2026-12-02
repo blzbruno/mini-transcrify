@@ -26,7 +26,7 @@ class TranscriptionServiceProvider extends ServiceProvider
         $this->app->bind(Transcriber::class, function () {
             return match (config('services.transcriber.driver')) {
                 'openai' => $this->openAi(),
-                default => new FakeTranscriber(),
+                default => new FakeTranscriber,
             };
         });
     }

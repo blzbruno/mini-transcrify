@@ -2,14 +2,15 @@
 
 namespace App\Models;
 
+use App\Enums\TranscriptionStatus;
+use Database\Factories\TranscriptionFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
-use App\Enums\TranscriptionStatus;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class Transcription extends Model
 {
-    /** @use HasFactory<\Database\Factories\TranscriptionFactory> */
+    /** @use HasFactory<TranscriptionFactory> */
     use HasFactory;
 
     protected $fillable = [
@@ -17,10 +18,12 @@ class Transcription extends Model
         'duration_seconds', 'text', 'error',
     ];
 
+    /** @return array<string, string> */
     protected function casts(): array
     {
         return ['status' => TranscriptionStatus::class];
     }
+
     /**
      * @return BelongsTo<User, $this>
      */
@@ -28,7 +31,4 @@ class Transcription extends Model
     {
         return $this->belongsTo(User::class);
     }
-    
 }
-
-

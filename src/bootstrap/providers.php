@@ -1,6 +1,9 @@
 <?php
 
+use App\Providers\AppServiceProvider;
+use App\Providers\TranscriptionServiceProvider;
+
 return [
-    App\Providers\AppServiceProvider::class,
-    App\Providers\TranscriptionServiceProvider::class,
+    AppServiceProvider::class,
+    TranscriptionServiceProvider::class,
 ];

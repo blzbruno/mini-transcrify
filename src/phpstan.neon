@@ -1,0 +1,15 @@
+includes:
+    # Ensina o PHPStan a entender o Laravel: facades, Eloquent, relações.
+    - vendor/larastan/larastan/extension.neon
+    - vendor/nesbot/carbon/extension.neon
+
+parameters:
+    paths:
+        - app/
+    # Começou no 5; zerado, subiu para o 6 (exige o formato dos arrays e o tipo das relações).
+    level: 6
+    # O Larastan cria o model sem chamar o construtor, e no Laravel 11+ é o
+    # construtor que aplica o método casts(). Sem esta opção, o cast do enum
+    # se perde e o "status" vira string na análise. Com ela, o Larastan lê o
+    # array devolvido por casts() direto do código.
+    parseModelCastsMethod: true

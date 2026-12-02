@@ -2,8 +2,8 @@
 
 namespace Database\Factories;
 
-use App\Models\Transcription;
 use App\Enums\TranscriptionStatus;
+use App\Models\Transcription;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Factories\Factory;
 

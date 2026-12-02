@@ -20,8 +20,7 @@ it('sends the audio with the key and model and returns the text', function () {
 
     expect($result->text)->toBe('olá mundo');
 
-    Http::assertSent(fn ($request) =>
-        $request->url() === 'https://api.openai.com/v1/audio/transcriptions'
+    Http::assertSent(fn ($request) => $request->url() === 'https://api.openai.com/v1/audio/transcriptions'
         && $request->hasHeader('Authorization', 'Bearer chave-teste')
     );
 });
