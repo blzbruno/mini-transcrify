@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Actions\ProcessTranscription;
 use App\Enums\TranscriptionStatus;
 use App\Http\Requests\StoreTranscriptionRequest;
 use App\Http\Resources\TranscriptionResource;
@@ -26,27 +27,27 @@ class TranscriptionController extends Controller
     // Ao tipar o parâmetro como StoreTranscriptionRequest, o Laravel roda a
     // validação antes de entrar aqui. Se falhar, responde 422 e este método
     // nem é executado.
-    public function store(StoreTranscriptionRequest $request): JsonResponse
+    //
+    // O segundo parâmetro também é resolvido pelo container: o Laravel cria
+    // o ProcessTranscription já com o Transcriber dentro.
+    public function store(StoreTranscriptionRequest $request, ProcessTranscription $process): JsonResponse
     {
         $file = $request->file('audio');
-
-        // Salva no disco padrão com um nome aleatório e devolve o caminho.
-        // Nome aleatório evita que dois "audio.mp3" se sobrescrevam e que
-        // alguém adivinhe o arquivo de outro usuário.
         $path = $file->store('audios');
 
-        // create() pela relação preenche o user_id sozinho.
         $transcription = $request->user()->transcriptions()->create([
             'original_filename' => $file->getClientOriginalName(),
             'path' => $path,
-            // O banco tem default 'pending', mas o objeto em memória não sabe
-            // disso. Definindo aqui, o JSON de resposta já sai com o status.
             'status' => TranscriptionStatus::Pending,
         ]);
 
+        // Por enquanto roda dentro da requisição (síncrono).
+        // Na fase de filas, esta linha vira o despacho de um job.
+        $process->handle($transcription);
+
         return (new TranscriptionResource($transcription))
             ->response()
-            ->setStatusCode(201);   // 201 Created: recurso novo criado
+            ->setStatusCode(201);
     }
 
     /**
